@@ -1,183 +1,346 @@
-# TourismGPT
 
-A fine-tuned travel chatbot built on **Phi-3 Mini** with **Retrieval-Augmented Generation (RAG)** using a Wikivoyage knowledge base. Built as a college capstone project.
+# 🌍 TourismGPT – AI-Powered Travel Assistant
 
----
-**Drive Link:** [Google Drive](https://drive.google.com/drive/folders/1JZpWVC6K2RQamoGHcLQ5nHKv7FmjiFgc?usp=drive_link)
+An intelligent travel chatbot built using **Microsoft Phi-3 Mini**, fine-tuned with **QLoRA**, and enhanced with **Retrieval-Augmented Generation (RAG)** to provide contextual travel recommendations, itinerary planning, budget estimates, destination comparisons, and travel assistance.
 
----
-
-## Architecture
-
-```
-User Query
-    │
-    ▼
-FAISS Retrieval ──► Top-3 Wikivoyage Chunks
-    │                        │
-    ▼                        ▼
-Fine-tuned Phi-3 Mini (QLoRA) + RAG Context
-    │
-    ▼
-Gradio Chat UI
-```
-
-**Stack:**
-- **Base model:** Phi-3 Mini 4K Instruct (3.85B parameters)
-- **Fine-tuning:** QLoRA via Unsloth (rank=16, 4-bit quantization, T4 GPU)
-- **Knowledge base:** English Wikivoyage dump (~5,000 articles, 18,785 chunks)
-- **Embeddings:** `sentence-transformers/all-MiniLM-L6-v2`
-- **Vector store:** FAISS (IndexFlatIP, cosine similarity)
-- **UI:** Gradio
+TourismGPT combines Large Language Models (LLMs), semantic search, and a travel knowledge base to deliver relevant and informative travel responses.
 
 ---
 
-## Datasets
+## 🚀 Project Overview
 
-### Fine-tuning Dataset
+TourismGPT is an AI-powered conversational travel assistant designed to simplify travel planning.
 
-2,220 instruction-output pairs across 6 intent categories, built from 3 sources:
+The system uses a fine-tuned Phi-3 Mini language model combined with a FAISS-based vector database containing travel information extracted from Wikivoyage.
 
-| Intent | Source | Pairs |
-|---|---|---|
-| `itinerary_planning` | NLPC-UOM Travel-Dataset-5000 | ~200 |
-| `destination_comparison` | Kaggle Hotel Reviews | ~200 |
-| `budget_estimation` | NLPC-UOM Travel-Dataset-5000 | ~200 |
-| `hotel_booking_help` | Kaggle Hotel Reviews | ~200 |
-| `cancellation_refund_support` | Bitext Customer Support | ~200 |
-| `local_customs_safety` | NLPC-UOM Travel-Dataset-5000 | ~200 |
+### Key Features
 
-**Sources:**
-
-| Dataset | Link | Used for |
-|---|---|---|
-| Kaggle Hotel Reviews (Joe Beach) | [kaggle.com/datasets/joebeachcapital/hotel-reviews](https://www.kaggle.com/datasets/joebeachcapital/hotel-reviews) | `hotel_booking_help`, `destination_comparison` — hotel ratings, guest reviews, city-level comparisons |
-| Bitext Customer Support LLM Dataset | [huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset) | `cancellation_refund_support` — cancel/refund/change booking dialogues, rewritten with travel terminology |
-| NLPC-UOM Travel Dataset 5000 | [huggingface.co/datasets/NLPC-UOM/Travel-Dataset-5000](https://huggingface.co/datasets/NLPC-UOM/Travel-Dataset-5000) | `itinerary_planning`, `budget_estimation`, `local_customs_safety` — travel Q&A covering planning, costs, and cultural tips |
-
-### RAG Knowledge Base
-
-| Source | Link | Used for |
-|---|---|---|
-| English Wikivoyage XML Dump | [dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2](https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2) | Destination articles parsed into 18,785 chunks, embedded and stored in FAISS for retrieval at inference time. Provides factual, up-to-date knowledge about destinations, attractions, transport, and local customs. License: CC BY-SA 3.0 |
-
-> **Note:** The Wikivoyage dump is not included in this repository due to file size (123 MB). Download it from the link above and place it in the project root before running `rag_pipeline.ipynb`.
+- 🤖 AI Travel Assistant using Phi-3 Mini
+- 🗺️ Personalized Itinerary Planning
+- 💰 Travel Budget Estimation
+- 🏨 Hotel Booking Assistance
+- 🌍 Destination Comparison
+- 🔄 Cancellation & Refund Support
+- 🛡️ Local Customs & Travel Safety
+- 🔎 RAG-based Knowledge Retrieval
+- 💬 Interactive Gradio Chat Interface
 
 ---
 
-## Repository Structure
+## 🏗️ System Architecture
 
-```
-cap12/
-├── archive/                        # TripAdvisor source CSVs
-│   ├── reviews.csv
-│   └── offerings.csv
-├── pipeline.py                     # Dataset pipeline (3 sources → JSONL)
-├── generate_ai_pairs.py            # Additional AI pair generation
-├── tourism_finetune.jsonl          # Final training dataset (2,220 pairs)
-├── finetune_phi3.ipynb             # Fine-tuning notebook (Colab)
-├── rag_pipeline.ipynb              # RAG pipeline notebook (Colab)
-├── tourismgpt_ui.ipynb             # Gradio chat UI notebook (Colab)
-└── enwikivoyage-latest-pages-articles.xml.bz2  # Wikivoyage dump
+```text
+                   USER QUERY
+                       |
+                       ▼
+              GRADIO CHAT INTERFACE
+                       |
+                       ▼
+                USER QUERY INPUT
+                       |
+                       ▼
+              FAISS VECTOR SEARCH
+                       |
+                       ▼
+           TOP-3 RELEVANT DOCUMENT CHUNKS
+                       |
+                       ▼
+             RETRIEVED RAG CONTEXT
+                       |
+                       ▼
+              FINE-TUNED PHI-3 MINI
+                       |
+               QLoRA ADAPTER + CONTEXT
+                       |
+                       ▼
+                RESPONSE GENERATION
+                       |
+                       ▼
+                TRAVEL ASSISTANT
+                       |
+                       ▼
+                  USER RESPONSE
 ```
 
----
+### Technology Stack
 
-## Setup & Usage
-
-All notebooks are designed to run on **Google Colab (T4 GPU, free tier)**.
-
-### Step 1 — Build the dataset
-
-```bash
-pip install datasets huggingface_hub pandas
-python pipeline.py          # generates tourism_finetune.jsonl
-```
-
-### Step 2 — Fine-tune Phi-3 Mini
-
-1. Upload `tourism_finetune.jsonl` to Google Drive
-2. Open `finetune_phi3.ipynb` in Colab
-3. Run all cells — training takes ~18 min on T4
-4. Adapter saved automatically to `MyDrive/tourism_gpt_adapter/`
-
-**Training config:**
-- LoRA rank: 16, alpha: 16
-- Batch size: 8 (2 × 4 gradient accumulation)
-- Steps: 300 (~2 epochs)
-- Learning rate: 2e-4 with cosine scheduler
-- Peak VRAM: 5.6 GB / 14.6 GB
-
-### Step 3 — Build the RAG index
-
-1. Upload `enwikivoyage-latest-pages-articles.xml.bz2` to Google Drive
-2. Open `rag_pipeline.ipynb` in Colab
-3. Run all cells — parses 5,000 articles, builds FAISS index (~5 min)
-4. Index saved automatically to `MyDrive/wikivoyage_index/`
-
-### Step 4 — Launch the chat UI
-
-1. Open `tourismgpt_ui.ipynb` in Colab
-2. Run all cells
-3. A public Gradio link appears — share it for demo
-
----
-
-## Results
-
-Fine-tuning loss curve:
-
-| Step | Loss |
+| Component | Technology |
 |---|---|
+| Programming Language | Python |
+| Base LLM | Microsoft Phi-3 Mini 4K Instruct |
+| Fine-Tuning | QLoRA |
+| Fine-Tuning Framework | Unsloth |
+| Model Optimization | 4-bit Quantization |
+| Embedding Model | all-MiniLM-L6-v2 |
+| Vector Database | FAISS |
+| Retrieval | Semantic Search |
+| Interface | Gradio |
+| Development Environment | Google Colab |
+| GPU | NVIDIA T4 |
+
+---
+
+## 🧠 Model Fine-Tuning
+
+The project uses **Phi-3 Mini 4K Instruct**, a lightweight language model with approximately 3.85 billion parameters.
+
+QLoRA fine-tuning was implemented using Unsloth to adapt the model for travel-related conversations.
+
+### Fine-Tuning Configuration
+
+| Parameter | Configuration |
+|---|---|
+| Base Model | microsoft/Phi-3-mini-4k-instruct |
+| Fine-Tuning Method | QLoRA |
+| LoRA Rank | 16 |
+| LoRA Alpha | 16 |
+| Quantization | 4-bit |
+| Batch Size | 8 (2 × 4 gradient accumulation) |
+| Training Steps | 300 |
+| Learning Rate | 2e-4 |
+| Scheduler | Cosine |
+| Hardware | Google Colab T4 |
+
+### Training Loss
+
+| Training Step | Loss |
+|---|---:|
 | 25 | 1.729 |
 | 50 | 1.067 |
 | 75 | 0.793 |
-| 300 | converged |
-
-Sample responses (no RAG):
-
-**Q:** What cultural customs should I know before visiting Japan?  
-**A:** • Remove shoes before entering homes and many restaurants • Do not tip — it can be considered rude • Bow slightly when greeting • Avoid eating or drinking while walking • Use two hands when giving or receiving business cards
-
-**Q:** What is the estimated budget for a week in Paris?  
-**A:** Budget travellers can expect to spend $50–80/day covering accommodation, meals, and transport. Mid-range budgets of $100–150/day allow more comfort. Always set aside 10–15% for unexpected expenses.
+| 300 | Converged |
 
 ---
 
-## Limitations
+## 📊 Dataset Description
 
-- Hotel booking and refund questions rely on fine-tuned knowledge only (Wikivoyage does not cover booking platforms or refund procedures)
-- RAG retrieval quality depends on query-article semantic overlap; abstract questions retrieve weakly
-- Model responses are generated, not verified and always cross-check travel information
+The fine-tuning dataset combines travel-related information from multiple sources.
+
+The documented final dataset contains approximately **2,220 instruction-output pairs** across six intent categories.
+
+| Intent Category | Description |
+|---|---|
+| Itinerary Planning | Travel schedules and trip planning |
+| Destination Comparison | Comparing travel destinations |
+| Budget Estimation | Travel expenses and cost estimates |
+| Hotel Booking Help | Hotel-related queries and assistance |
+| Cancellation & Refund Support | Booking cancellation and refund queries |
+| Local Customs & Safety | Cultural practices and travel safety |
+
+### Dataset Sources
+
+1. **TripAdvisor Hotel Reviews:** Hotel ratings, guest reviews and accommodation information.
+2. **NLPC-UOM Travel Dataset 5000:** Travel questions covering planning, budgets and customs.
+3. **Bitext Customer Support Dataset:** Customer support conversations adapted for travel-related assistance.
+
+Training dataset:
+
+`tourism_finetune.jsonl`
 
 ---
 
-## Requirements
+## 🔎 Retrieval-Augmented Generation (RAG)
 
+RAG enhances the chatbot by retrieving relevant travel information before generating a response.
+
+### Knowledge Base
+
+- Source: English Wikivoyage XML Dump
+- Approximately 5,000 articles
+- 18,785 document chunks
+- Embedding Model: `sentence-transformers/all-MiniLM-L6-v2`
+- Vector Database: FAISS
+- Similarity Search: Inner Product with normalized embeddings
+- Retrieval: Top-3 relevant chunks
+
+### RAG Workflow
+
+1. User submits a travel-related question.
+2. The question is converted into an embedding.
+3. FAISS searches the travel knowledge base.
+4. The most relevant document chunks are retrieved.
+5. Retrieved information is combined with the user query.
+6. Fine-tuned Phi-3 Mini generates the final response.
+
+**Note:** The Wikivoyage dataset is not included in this repository because of its file size. It must be downloaded separately.
+
+---
+
+## 📁 Repository Structure
+
+```text
+TourismGPT-Capstone/
+│
+├── README.md
+├── .gitignore
+│
+├── pipeline.py
+│   └── Dataset preparation and processing
+│
+├── generate_ai_pairs.py
+│   └── Additional AI-generated training pairs
+│
+├── tourism_finetune.jsonl
+│   └── Fine-tuning dataset
+│
+├── finetune_phi3.ipynb
+│   └── Phi-3 Mini QLoRA fine-tuning
+│
+├── rag_pipeline.ipynb
+│   └── Wikivoyage processing and FAISS indexing
+│
+├── tourismgpt_ui.ipynb
+│   └── Gradio chatbot interface
+│
+└── screenshots/
+    └── Project screenshots
 ```
-unsloth[colab-new]
-trl<0.9.0
-peft
-accelerate
-bitsandbytes
-xformers<0.0.27
-datasets
-huggingface_hub
-sentence-transformers
-faiss-gpu
-gradio
-pandas
+
+---
+
+## ⚙️ Installation and Execution
+
+The notebooks are designed primarily for Google Colab with GPU acceleration.
+
+### Step 1: Clone the Repository
+
+```bash
+git clone https://github.com/naman39910/TourismGPT-Capstone.git
+
+cd TourismGPT-Capstone
+```
+
+### Step 2: Install Dependencies
+
+```bash
+pip install datasets huggingface_hub pandas
+
+pip install peft accelerate bitsandbytes
+
+pip install sentence-transformers
+
+pip install gradio
+```
+
+Install compatible Unsloth, TRL and FAISS versions as specified in the notebooks.
+
+### Step 3: Prepare the Training Dataset
+
+```bash
+python pipeline.py
+```
+
+This processes the available datasets and generates:
+
+```text
+tourism_finetune.jsonl
+```
+
+To generate additional AI-based training pairs:
+
+```bash
+python generate_ai_pairs.py
+```
+
+Run this after the base dataset pipeline.
+
+### Step 4: Fine-Tune Phi-3 Mini
+
+1. Open `finetune_phi3.ipynb` in Google Colab.
+2. Select a GPU runtime (T4).
+3. Upload or mount the training dataset.
+4. Execute the notebook cells.
+5. Save the trained LoRA adapter to Google Drive.
+
+### Step 5: Build the RAG Knowledge Base
+
+Download the English Wikivoyage XML dump:
+
+https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2
+
+Then:
+
+1. Upload the XML dump to Google Drive.
+2. Open `rag_pipeline.ipynb`.
+3. Run the document extraction and preprocessing steps.
+4. Generate embeddings.
+5. Build and save the FAISS vector index.
+
+### Step 6: Launch TourismGPT
+
+1. Open `tourismgpt_ui.ipynb` in Google Colab.
+2. Mount Google Drive.
+3. Load the fine-tuned model adapter.
+4. Load the FAISS vector index.
+5. Run the Gradio application.
+
+A Gradio share link will be generated for accessing the chatbot demo.
+
+---
+
+## 📸 Project Screenshots
+
+Add your application screenshots to the `screenshots/` directory.
+
+```markdown
+![TourismGPT Interface](screenshots/tourismgpt_ui.png)
+
+![Travel Assistant Demo](screenshots/tourismgpt_demo.png)
+
+![Model Training](screenshots/model_training.png)
 ```
 
 ---
 
-## Acknowledgements
+## 📈 Future Enhancements
 
-- [Unsloth](https://github.com/unslothai/unsloth) — fast QLoRA fine-tuning
-- [Microsoft Phi-3](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct) — base model
-- [Unsloth](https://github.com/unslothai/unsloth) — fast QLoRA fine-tuning
-- [Microsoft Phi-3](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct) — base model
-- [Wikivoyage](https://en.wikivoyage.org) — RAG knowledge base (CC BY-SA 3.0)
-- [Kaggle Hotel Reviews](https://www.kaggle.com/datasets/joebeachcapital/hotel-reviews) — hotel booking & destination comparison pairs
-- [Bitext Customer Support LLM Dataset](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset) — cancellation & refund pairs
-- [NLPC-UOM Travel Dataset 5000](https://huggingface.co/datasets/NLPC-UOM/Travel-Dataset-5000) — itinerary, budget & customs pairs
+- Integration with real-time flight and hotel APIs.
+- Interactive maps and destination recommendations.
+- Personalized travel recommendations.
+- Multilingual travel assistance.
+- Real-time weather integration.
+- Improved response evaluation and hallucination detection.
+- Cloud deployment using Docker and FastAPI.
+- Conversation history and user authentication.
+
+---
+
+## ⚠️ Limitations
+
+- Travel information depends on the available knowledge base and retrieved content.
+- Hotel booking and refund responses are generated from fine-tuning data and are not connected to live booking platforms.
+- RAG retrieval quality depends on semantic similarity.
+- Generated travel recommendations should be verified against current official sources.
+- The project is a prototype and does not execute actual travel bookings.
+
+---
+
+## 📚 References and Acknowledgements
+
+- [Microsoft Phi-3 Mini](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct)
+- [Unsloth](https://github.com/unslothai/unsloth)
+- [Hugging Face](https://huggingface.co/)
+- [FAISS](https://github.com/facebookresearch/faiss)
+- [Sentence Transformers](https://www.sbert.net/)
+- [Gradio](https://www.gradio.app/)
+- [Wikivoyage](https://en.wikivoyage.org/)
+- [NLPC-UOM Travel Dataset](https://huggingface.co/datasets/NLPC-UOM/Travel-Dataset-5000)
+- [Bitext Customer Support Dataset](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset)
+
+---
+
+## 👨‍💻 Author
+
+**Naman**
+
+GitHub: [@naman39910](https://github.com/naman39910)
+
+Project Repository:
+
+https://github.com/naman39910/TourismGPT-Capstone
+
+---
+
+⭐ If you find this project interesting, consider giving the repository a star!
+
+**TourismGPT – Making Travel Planning Smarter with Generative AI.**
